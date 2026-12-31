@@ -28,7 +28,7 @@ When a new business rule is mentioned:
 - Dangerous commands (`eval`, `restart`, `devtools`, `dev:*`, `command`, `reload`, `plugins:restrict`) require `allowDangerousCommands` setting.
 - API key is auto-generated on first plugin enable (fresh install: no secret name, no legacy key) via `crypto.randomBytes(32)`, into SecretStorage.
 - A regenerated API key MUST take effect on a running server without a restart. The key is rebound in place (`HttpServerWrapper.updateApiKey`) because the listening socket does not depend on it, and a restart would force-close every in-flight MCP session. A key left stale is a security hole, not just an inconvenience: if the stale value is the empty string, auth stays disabled.
-- A command name MUST pass `isValidCommandName` (REST and MCP) before the blocked and dangerous checks. The CLI runs the first bare argument, so a name such as `vault=X` would let a flag run as the command.
+- REST and MCP MUST both pass a request through `command-policy.ts` (`checkCommand`, then `checkArguments`) before the CLI runs. The CLI runs an unknown `X:flag` as `X`, opens a last argument that starts with `obsidian://` and ignores the command, and Electron reads `--` switches: a check on the full command name alone is not enough.
 
 ## CLI Requirement
 

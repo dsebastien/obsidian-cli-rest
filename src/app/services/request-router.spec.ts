@@ -492,3 +492,32 @@ describe('command names that are really arguments', () => {
         })
     }
 })
+
+describe('arguments that are not arguments', () => {
+    const available = {
+        cliStatus: { available: true, binaryPath: 'echo', version: '1', error: '' }
+    }
+
+    test('a dangerous command with a suffix is refused', async () => {
+        const { res, getStatusCode } = createMockRes()
+        await route(createMockReq('POST', '/api/v1/cli/eval/toString'), res, createContext())
+        expect(getStatusCode()).toBe(403)
+    })
+
+    for (const query of ['flags=obsidian://new', 'obsidian://new?file=x', '--gpu-launcher=x']) {
+        test(`GET refuses ${query}`, async () => {
+            const { res, getStatusCode } = createMockRes()
+            const req = createMockReq('GET', `/api/v1/cli/files?${query}`)
+            await route(req, res, createContext(available))
+            expect(getStatusCode()).toBe(400)
+        })
+    }
+
+    test('POST refuses a flag that is not text', async () => {
+        const { res, getStatusCode } = createMockRes()
+        const body = JSON.stringify({ flags: [['eval']] })
+        const req = createMockReq('POST', '/api/v1/cli/files', {}, body)
+        await route(req, res, createContext(available))
+        expect(getStatusCode()).toBe(400)
+    })
+})

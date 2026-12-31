@@ -168,3 +168,24 @@ describe('McpServerWrapper execute', () => {
         })
     }
 })
+
+describe('McpServerWrapper execute policy', () => {
+    const cases: Array<[object, string]> = [
+        [{ command: 'eval:toString' }, 'Dangerous command'],
+        [{ command: 'files', flags: ['obsidian://new'] }, 'Invalid flag'],
+        [{ command: 'files', params: { '--gpu-launcher': 'x' } }, 'Invalid parameter name']
+    ]
+    for (const [args, message] of cases) {
+        test(`refuses ${JSON.stringify(args)}`, async () => {
+            const wrapper = new McpServerWrapper(createContext())
+            const response = await invokeHandler(wrapper, {
+                jsonrpc: '2.0',
+                id: 1,
+                method: 'tools/call',
+                params: { name: 'execute', arguments: args }
+            })
+            expect(response.body).toContain(message)
+            await wrapper.close()
+        })
+    }
+})

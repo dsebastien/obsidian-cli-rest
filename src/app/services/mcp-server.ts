@@ -2,13 +2,8 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
 import { z } from 'zod/v4'
-import {
-    getCommandDefinition,
-    searchCommands,
-    isDangerousPattern,
-    isValidCommandName,
-    INTERNAL_COMMANDS
-} from '../domain/cli-command-registry'
+import { searchCommands, INTERNAL_COMMANDS } from '../domain/cli-command-registry'
+import { checkArguments, checkCommand } from '../domain/command-policy'
 import { executeCli } from './cli-executor'
 import type { CliAvailabilityResult } from './cli-availability-checker'
 import type { PluginSettings } from '../types/plugin-settings.intf'
@@ -306,51 +301,19 @@ export class McpServerWrapper {
             async (args) => {
                 const command = args.command
 
-                if (!isValidCommandName(command)) {
+                const params = args.params ?? {}
+                const flags = args.flags ?? []
+                const vault = args.vault ?? this.context.settings.defaultVault ?? ''
+
+                const refusal =
+                    checkCommand(command, this.context.settings)?.message ??
+                    checkArguments({ params, flags, vault })
+                if (refusal) {
                     return {
                         content: [
                             {
                                 type: 'text' as const,
-                                text: JSON.stringify({
-                                    ok: false,
-                                    error: `Invalid command name: ${command}`
-                                })
-                            }
-                        ],
-                        isError: true
-                    }
-                }
-
-                // Check if command is blocked
-                if (this.context.settings.blockedCommands.includes(command)) {
-                    return {
-                        content: [
-                            {
-                                type: 'text' as const,
-                                text: JSON.stringify({
-                                    ok: false,
-                                    error: `Command is blocked: ${command}`
-                                })
-                            }
-                        ],
-                        isError: true
-                    }
-                }
-
-                // Look up command definition (may be undefined for unknown/discovered commands)
-                const def = getCommandDefinition(command)
-                const isDangerous = def ? def.dangerous : isDangerousPattern(command)
-
-                // Check dangerous command
-                if (isDangerous && !this.context.settings.allowDangerousCommands) {
-                    return {
-                        content: [
-                            {
-                                type: 'text' as const,
-                                text: JSON.stringify({
-                                    ok: false,
-                                    error: `Dangerous command requires allowDangerousCommands setting: ${command}`
-                                })
+                                text: JSON.stringify({ ok: false, error: refusal })
                             }
                         ],
                         isError: true
@@ -385,10 +348,6 @@ export class McpServerWrapper {
                         isError: true
                     }
                 }
-
-                const vault = args.vault ?? this.context.settings.defaultVault ?? ''
-                const params = args.params ?? {}
-                const flags = args.flags ?? []
 
                 log(`MCP tool call: ${command}`, 'debug')
 

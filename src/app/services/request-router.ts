@@ -9,9 +9,9 @@ import {
     getAllCommands,
     urlPathToCommand,
     isDangerousPattern,
-    isValidCommandName,
     INTERNAL_COMMANDS
 } from '../domain/cli-command-registry'
+import { checkArguments, checkCommand } from '../domain/command-policy'
 import { generateOpenApiSpec, generateDocsHtml } from './openapi-generator'
 import type { CliCommandDefinition } from '../domain/cli-command'
 import type { PluginSettings } from '../types/plugin-settings.intf'
@@ -136,8 +136,9 @@ async function handleCliCommand(
     command: string,
     ctx: RouterContext
 ): Promise<boolean> {
-    if (!isValidCommandName(command)) {
-        sendError(res, 400, `Invalid command name: ${command}`, ctx.settings.enableCors)
+    const refusal = checkCommand(command, ctx.settings)
+    if (refusal?.status === 400) {
+        sendError(res, 400, refusal.message, ctx.settings.enableCors)
         return true
     }
 
@@ -174,20 +175,9 @@ async function handleCliCommand(
         return true
     }
 
-    // Check if command is blocked
-    if (ctx.settings.blockedCommands.includes(command)) {
-        sendError(res, 403, `Command is blocked: ${command}`, ctx.settings.enableCors)
-        return true
-    }
-
-    // Check dangerous command
-    if (def.dangerous && !ctx.settings.allowDangerousCommands) {
-        sendError(
-            res,
-            403,
-            `Dangerous command requires allowDangerousCommands setting: ${command}`,
-            ctx.settings.enableCors
-        )
+    // Blocked or dangerous command
+    if (refusal) {
+        sendError(res, refusal.status, refusal.message, ctx.settings.enableCors)
         return true
     }
 
@@ -236,6 +226,12 @@ async function handleCliCommand(
         }
     } catch {
         sendError(res, 400, 'Malformed request body', ctx.settings.enableCors)
+        return true
+    }
+
+    const invalid = checkArguments({ params, flags, vault })
+    if (invalid) {
+        sendError(res, 400, invalid, ctx.settings.enableCors)
         return true
     }
 

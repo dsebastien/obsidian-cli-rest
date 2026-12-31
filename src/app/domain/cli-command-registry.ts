@@ -817,18 +817,6 @@ const DANGEROUS_PATTERNS = [
 ]
 
 /**
- * Whether a string can be a command name.
- *
- * The CLI takes the first bare argument as the command. An empty name, a
- * `key=value` or an option is not a bare argument, so the first flag would run
- * as the command, past the blocked and dangerous checks. Discovered names can
- * hold other characters (plugins choose them), so only these shapes are refused.
- */
-export function isValidCommandName(command: string): boolean {
-    return /^[^\s=-][^\s=]*$/.test(command)
-}
-
-/**
  * Check if a command name matches known dangerous patterns.
  */
 export function isDangerousPattern(command: string): boolean {
