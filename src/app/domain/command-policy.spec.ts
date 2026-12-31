@@ -10,7 +10,19 @@ afterEach(() => {
 })
 
 describe('checkCommand', () => {
-    for (const name of ['', 'vault=V', '-x', '--flag', '/x', 'a b', 'a\neval', 'obsidian://new']) {
+    for (const name of [
+        '',
+        'vault=V',
+        '-x',
+        '--flag',
+        '/x',
+        'a b',
+        'a\neval',
+        'obsidian://new',
+        'C:/a.md',
+        'a\\b.md',
+        'a\0'
+    ]) {
         test(`refuses ${JSON.stringify(name)} as a name`, () => {
             expect(checkCommand(name, open)?.status).toBe(400)
         })
@@ -64,8 +76,12 @@ describe('checkArguments', () => {
         '-x',
         '/x',
         'C:\\notes\\a.md',
+        'C:/notes/a.md',
+        './a.md',
+        'a\0',
         '',
         ' eval',
+        { toString: 1 },
         ['eval'],
         5
     ]
@@ -84,8 +100,9 @@ describe('checkArguments', () => {
     }
 
     test('refuses values that are not text, numbers or booleans', () => {
-        expect(checkArguments({ ...none, params: { a: ['x'] } })).toContain('Invalid value')
+        expect(checkArguments({ ...none, params: { a: [['x']] } })).toContain('Invalid value')
         expect(checkArguments({ ...none, params: { a: null } })).toContain('Invalid value')
+        expect(checkArguments({ ...none, params: { a: 'x\0' } })).toContain('Invalid value')
         expect(checkArguments({ ...none, params: ['x'] })).toContain('params')
         expect(checkArguments({ ...none, flags: 'eval' })).toContain('flags')
         expect(checkArguments({ ...none, vault: ['V'] })).toContain('vault')
@@ -99,7 +116,8 @@ describe('checkArguments', () => {
                     content: '--x\nobsidian://y',
                     url: 'https://x',
                     line: 5,
-                    done: true
+                    done: true,
+                    tags: ['a', 'b']
                 },
                 flags: ['total', 'verbose', '--copy', '--json', 'path=x y.md'],
                 vault: 'My Vault'

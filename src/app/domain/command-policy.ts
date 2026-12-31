@@ -26,6 +26,19 @@ function isSwitchOrLink(argument: string): boolean {
     return /^[-/]/.test(argument) || /^[^=]*:\/\//.test(argument)
 }
 
+/** Text without a NUL character, which a process argument cannot hold. */
+function isText(value: unknown): value is string {
+    return typeof value === 'string' && !value.includes('\0')
+}
+
+/** Free text, or a number, a boolean or a list of those (sent as `a,b`). */
+function isParameterValue(value: unknown): boolean {
+    if (Array.isArray(value)) {
+        return value.every((item) => !Array.isArray(item) && isParameterValue(item))
+    }
+    return isText(value) || typeof value === 'number' || typeof value === 'boolean'
+}
+
 /** `a:b:c` gives `a:b:c`, `a:b` and `a`. */
 function nameAndPrefixes(command: string): string[] {
     const parts = command.split(':')
@@ -48,7 +61,13 @@ export function checkCommand(
         return { status: 400, message: `Invalid command name: ${command}` }
     }
 
-    const names = getCommandDefinition(command) ? [command] : nameAndPrefixes(command)
+    const known = getCommandDefinition(command) !== undefined
+    // The CLI opens a last argument that is the path of a file, whatever the command.
+    if (!known && /[/\\\0]/.test(command)) {
+        return { status: 400, message: `Invalid command name: ${command}` }
+    }
+
+    const names = known ? [command] : nameAndPrefixes(command)
     if (names.some((name) => settings.blockedCommands.includes(name))) {
         return { status: 403, message: `Command is blocked: ${command}` }
     }
@@ -74,7 +93,7 @@ export function checkArguments(request: {
     vault: unknown
 }): string | null {
     const { params, flags, vault } = request
-    if (typeof vault !== 'string') {
+    if (!isText(vault)) {
         return 'Invalid vault: expected text'
     }
     if (typeof params !== 'object' || params === null || Array.isArray(params)) {
@@ -84,19 +103,19 @@ export function checkArguments(request: {
         return 'Invalid flags: expected a list'
     }
     for (const [name, value] of Object.entries(params)) {
-        if (!/^[^\s=]+$/.test(name) || isSwitchOrLink(name)) {
+        if (!isText(name) || !/^[^\s=]+$/.test(name) || isSwitchOrLink(name)) {
             return `Invalid parameter name: ${name}`
         }
-        if (!['string', 'number', 'boolean'].includes(typeof value)) {
+        if (!isParameterValue(value)) {
             return `Invalid value for the parameter: ${name}`
         }
     }
     for (const flag of flags as unknown[]) {
         const valid =
-            typeof flag === 'string' &&
-            (CLI_OPTIONS.has(flag) || (/^[^\s=\\]+(=|$)/.test(flag) && !isSwitchOrLink(flag)))
+            isText(flag) &&
+            (CLI_OPTIONS.has(flag) || (/^[^\s=/\\]+(=|$)/.test(flag) && !isSwitchOrLink(flag)))
         if (!valid) {
-            return `Invalid flag: ${String(flag)}`
+            return `Invalid flag: ${JSON.stringify(flag)}`
         }
     }
     return null
