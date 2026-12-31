@@ -4,7 +4,7 @@
     "description": "Exposes CLI commands as RESTful API endpoints and an MCP server for AI tool integration.",
     "author": {
         "name": "Sébastien Dubois",
-        "email": "sebastien@dsebastien.net",
+        "email": "seb@dsebastien.net",
         "url": "https://dsebastien.net"
     },
     "keywords": [
