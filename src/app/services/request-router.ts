@@ -9,6 +9,7 @@ import {
     getAllCommands,
     urlPathToCommand,
     isDangerousPattern,
+    isValidCommandName,
     INTERNAL_COMMANDS
 } from '../domain/cli-command-registry'
 import { generateOpenApiSpec, generateDocsHtml } from './openapi-generator'
@@ -135,6 +136,11 @@ async function handleCliCommand(
     command: string,
     ctx: RouterContext
 ): Promise<boolean> {
+    if (!isValidCommandName(command)) {
+        sendError(res, 400, `Invalid command name: ${command}`, ctx.settings.enableCors)
+        return true
+    }
+
     let def: CliCommandDefinition | undefined = getCommandDefinition(command)
 
     if (!def) {

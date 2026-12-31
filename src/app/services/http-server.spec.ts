@@ -33,14 +33,19 @@ function createTestContext(): RouterContext {
  * Uses node:http directly — `fetch` is banned repo-wide in favour of
  * Obsidian's requestUrl, which is not available outside the app.
  */
-async function statusOf(port: number, path: string, apiKey?: string): Promise<number> {
+async function statusOf(
+    port: number,
+    path: string,
+    apiKey?: string,
+    method = 'GET'
+): Promise<number> {
     return new Promise((resolve, reject) => {
         const req = request(
             {
                 host: '127.0.0.1',
                 port,
                 path,
-                method: 'GET',
+                method,
                 headers: apiKey === undefined ? {} : { Authorization: `Bearer ${apiKey}` }
             },
             (res) => {
@@ -276,7 +281,8 @@ describe('HttpServerWrapper authentication', () => {
         '/api/v1/commands/%2E./cli/file',
         '/api/v1/commands/..\\cli/file',
         '/api/v1/commands/../../v1/cli/file',
-        '/api/v1/commands/../../../mcp'
+        '/api/v1/commands/../../../mcp',
+        'http://localhost/api/v1/commands/../cli/file'
     ]
 
     for (const path of disguisedPaths) {
@@ -284,6 +290,7 @@ describe('HttpServerWrapper authentication', () => {
             await withServer(async (port) => {
                 expect(await statusOf(port, path)).toBe(401)
                 expect(await statusOf(port, path, 'wrong-key')).toBe(401)
+                expect(await statusOf(port, path, undefined, 'POST')).toBe(401)
             })
         })
     }
@@ -308,6 +315,17 @@ describe('HttpServerWrapper authentication', () => {
                 expect(await statusOf(port, `/api/v1/${path}`)).toBe(200)
                 expect(await statusOf(port, `/api/v1/${path}?a=b`)).toBe(200)
             }
+        })
+    })
+
+    test('only /mcp and the paths under it reach the MCP handler', async () => {
+        await withServer(async (port) => {
+            // 503: past the key check, this server has no MCP handler.
+            expect(await statusOf(port, '/mcp', API_KEY)).toBe(503)
+            expect(await statusOf(port, '/mcp/', API_KEY)).toBe(503)
+            expect(await statusOf(port, '/mcp?a=b', API_KEY)).toBe(503)
+            expect(await statusOf(port, '/mcpx', API_KEY)).toBe(404)
+            expect(await statusOf(port, '/mcp')).toBe(401)
         })
     })
 

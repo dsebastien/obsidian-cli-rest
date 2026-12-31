@@ -474,3 +474,21 @@ describe('routeRequest', () => {
         expect(body.stdout).toBe('http://0.0.0.0:8080/mcp')
     })
 })
+
+describe('command names that are really arguments', () => {
+    // The CLI takes the first bare argument as the command, so with one of these
+    // names the first flag would run instead, unseen by the command checks.
+    for (const name of ['vault=V', '-x', '--flag', '', 'file=x:eval']) {
+        test(`refuses "${name}"`, async () => {
+            const { res, getStatusCode } = createMockRes()
+            const req = createMockReq(
+                'POST',
+                `/api/v1/cli/${name}`,
+                {},
+                JSON.stringify({ flags: ['eval', 'code=1'] })
+            )
+            expect(await route(req, res, createContext())).toBe(true)
+            expect(getStatusCode()).toBe(400)
+        })
+    }
+})

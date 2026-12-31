@@ -6,6 +6,7 @@ import {
     getCommandDefinition,
     searchCommands,
     isDangerousPattern,
+    isValidCommandName,
     INTERNAL_COMMANDS
 } from '../domain/cli-command-registry'
 import { executeCli } from './cli-executor'
@@ -304,6 +305,21 @@ export class McpServerWrapper {
             },
             async (args) => {
                 const command = args.command
+
+                if (!isValidCommandName(command)) {
+                    return {
+                        content: [
+                            {
+                                type: 'text' as const,
+                                text: JSON.stringify({
+                                    ok: false,
+                                    error: `Invalid command name: ${command}`
+                                })
+                            }
+                        ],
+                        isError: true
+                    }
+                }
 
                 // Check if command is blocked
                 if (this.context.settings.blockedCommands.includes(command)) {

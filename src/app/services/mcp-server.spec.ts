@@ -152,3 +152,19 @@ describe('McpServerWrapper', () => {
         await wrapper.close()
     })
 })
+
+describe('McpServerWrapper execute', () => {
+    for (const command of ['vault=V', '--flag', '', 'a b', 'a\neval']) {
+        test(`refuses ${JSON.stringify(command)} as a command name`, async () => {
+            const wrapper = new McpServerWrapper(createContext())
+            const response = await invokeHandler(wrapper, {
+                jsonrpc: '2.0',
+                id: 1,
+                method: 'tools/call',
+                params: { name: 'execute', arguments: { command, flags: ['eval', 'code=1'] } }
+            })
+            expect(response.body).toContain('Invalid command name')
+            await wrapper.close()
+        })
+    }
+})
