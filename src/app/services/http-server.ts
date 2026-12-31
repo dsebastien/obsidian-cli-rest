@@ -2,6 +2,7 @@ import { createServer } from 'node:http'
 import type { Server, IncomingMessage, ServerResponse } from 'node:http'
 import { validateAuth } from './auth-middleware'
 import { handleCorsPreflightIfNeeded, sendError } from './response-builder'
+import { API_PREFIX, isPublicPath, resolvePathname } from './request-path'
 import { routeRequest } from './request-router'
 import type { RouterContext } from './request-router'
 import { log } from '../../utils/log'
@@ -155,8 +156,15 @@ export class HttpServerWrapper {
                 return
             }
 
+            // One normalized path for the key check and the routing below.
+            const pathname = resolvePathname(url)
+            if (pathname === null) {
+                sendError(res, 400, 'Malformed request URL', this.options.enableCors)
+                return
+            }
+
             // MCP endpoint: /mcp
-            if (url.startsWith('/mcp')) {
+            if (pathname === '/mcp' || pathname.startsWith('/mcp/')) {
                 if (!this.options.context.settings.enableMcp) {
                     sendError(res, 404, 'MCP server is disabled', this.options.enableCors)
                     return
@@ -178,22 +186,13 @@ export class HttpServerWrapper {
             }
 
             // REST API endpoints: /api/v1/*
-            if (url.startsWith('/api/v1/')) {
-                // Health, commands, docs, and openapi.json endpoints skip auth
-                const isPublicEndpoint =
-                    url.startsWith('/api/v1/health') ||
-                    url.startsWith('/api/v1/commands') ||
-                    url.startsWith('/api/v1/docs') ||
-                    url.startsWith('/api/v1/openapi.json')
-
-                if (!isPublicEndpoint) {
-                    if (!validateAuth(req, this.options.apiKey)) {
-                        sendError(res, 401, 'Invalid or missing API key', this.options.enableCors)
-                        return
-                    }
+            if (pathname.startsWith(`${API_PREFIX}/`)) {
+                if (!isPublicPath(pathname) && !validateAuth(req, this.options.apiKey)) {
+                    sendError(res, 401, 'Invalid or missing API key', this.options.enableCors)
+                    return
                 }
 
-                const handled = await routeRequest(req, res, this.options.context)
+                const handled = await routeRequest(req, res, this.options.context, pathname)
                 if (!handled) {
                     sendError(res, 404, 'Not found', this.options.enableCors)
                 }

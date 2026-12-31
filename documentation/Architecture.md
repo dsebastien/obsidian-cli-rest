@@ -15,7 +15,8 @@ Both interfaces share a single `node:http` server with configurable bind address
 HTTP Request
   → HTTP Server (http-server.ts)
     → CORS preflight check (if CORS enabled)
-    → Route by URL prefix:
+    → Normalize the path once (request-path.ts); the key check and the routing both use it
+    → Route by path:
       /api/v1/health       → Health handler (no auth) → JSON response
       /api/v1/commands     → Commands handler (no auth) → JSON response
       /api/v1/openapi.json → OpenAPI spec (no auth) → JSON response
@@ -39,7 +40,7 @@ HTTP Request
 ├─────────────────────────────────────────────────────────┤
 │ HTTP Server (http-server.ts)                            │
 │  ├─ node:http server                                    │
-│  ├─ Request routing by URL prefix                       │
+│  ├─ Routing on normalized path                          │
 │  ├─ CORS preflight handling                             │
 │  └─ Delegates to REST or MCP handler                    │
 ├──────────────────────┬──────────────────────────────────┤

@@ -1,8 +1,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { URL } from 'node:url'
 import type { CliAvailabilityResult } from './cli-availability-checker'
 import { executeCli } from './cli-executor'
 import { parseJsonBody, parseQueryString } from './request-parser'
+import { API_PREFIX } from './request-path'
 import { sendError, sendSuccess, sendJson, sendHtml } from './response-builder'
 import {
     getCommandDefinition,
@@ -15,7 +15,6 @@ import { generateOpenApiSpec, generateDocsHtml } from './openapi-generator'
 import type { CliCommandDefinition } from '../domain/cli-command'
 import type { PluginSettings } from '../types/plugin-settings.intf'
 
-const API_PREFIX = '/api/v1'
 const CLI_PREFIX = `${API_PREFIX}/cli/`
 
 export interface RouterContext {
@@ -33,15 +32,17 @@ export interface RouterContext {
 /**
  * Route an incoming REST API request.
  * Returns true if the request was handled, false if not matched.
+ *
+ * `pathname` is the path the caller ran the API key check on (`resolvePathname`).
+ * Do not derive it again from `req.url` here: the two must never differ.
  */
 export async function routeRequest(
     req: IncomingMessage,
     res: ServerResponse,
-    ctx: RouterContext
+    ctx: RouterContext,
+    pathname: string
 ): Promise<boolean> {
     const method = req.method ?? 'GET'
-    const parsedUrl = new URL(req.url ?? '/', `http://${req.headers['host'] ?? 'localhost'}`)
-    const pathname = parsedUrl.pathname
 
     // Health check
     if (pathname === `${API_PREFIX}/health`) {

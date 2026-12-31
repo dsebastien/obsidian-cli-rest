@@ -45,6 +45,7 @@ When a new business rule is mentioned:
 - REST API and MCP server are independently toggleable via settings.
 - Health check (`/api/v1/health`), command list (`/api/v1/commands`), OpenAPI spec (`/api/v1/openapi.json`), and API docs (`/api/v1/docs`) are always available (no auth required) when server is running.
 - All CLI command endpoints require API key authentication when a key is configured.
+- The API key check and the routing MUST use the same normalized path (`resolvePathname`, once per request). Public endpoints are compared exactly, never by prefix: a check on the raw URL lets `/../` in the path skip the key.
 
 ## Dynamic CLI Command Discovery
 

@@ -246,3 +246,74 @@ describe('HttpServerWrapper key requirement', () => {
         }
     })
 })
+
+describe('HttpServerWrapper authentication', () => {
+    const API_KEY = 'secret-key'
+
+    async function withServer(run: (port: number) => Promise<void>): Promise<void> {
+        const server = new HttpServerWrapper({
+            port: 0,
+            bindAddress: '127.0.0.1',
+            apiKey: API_KEY,
+            enableCors: false,
+            context: createTestContext()
+        })
+        await server.start()
+        try {
+            await run(server.address!.port)
+        } finally {
+            await server.stop()
+        }
+    }
+
+    // Each path starts like a public endpoint and resolves to a protected one.
+    const disguisedPaths = [
+        '/api/v1/commands/../cli/file?path=README.md',
+        '/api/v1/health/../cli/file',
+        '/api/v1/docs/../cli/file',
+        '/api/v1/openapi.json/../cli/file',
+        '/api/v1/commands/%2e%2e/cli/file',
+        '/api/v1/commands/%2E./cli/file',
+        '/api/v1/commands/..\\cli/file',
+        '/api/v1/commands/../../v1/cli/file',
+        '/api/v1/commands/../../../mcp'
+    ]
+
+    for (const path of disguisedPaths) {
+        test(`requires the key for ${path}`, async () => {
+            await withServer(async (port) => {
+                expect(await statusOf(port, path)).toBe(401)
+                expect(await statusOf(port, path, 'wrong-key')).toBe(401)
+            })
+        })
+    }
+
+    test('a path that only starts like a public endpoint is not public', async () => {
+        await withServer(async (port) => {
+            expect(await statusOf(port, '/api/v1/commandsX')).toBe(401)
+            expect(await statusOf(port, '/api/v1/health/cli')).toBe(401)
+        })
+    })
+
+    test('the right key still reaches the commands', async () => {
+        await withServer(async (port) => {
+            // 503: past the key check, the test context has no CLI.
+            expect(await statusOf(port, '/api/v1/cli/file', API_KEY)).toBe(503)
+        })
+    })
+
+    test('public endpoints answer without a key, with or without a query', async () => {
+        await withServer(async (port) => {
+            for (const path of ['health', 'commands', 'docs', 'openapi.json']) {
+                expect(await statusOf(port, `/api/v1/${path}`)).toBe(200)
+                expect(await statusOf(port, `/api/v1/${path}?a=b`)).toBe(200)
+            }
+        })
+    })
+
+    test('a request target that is not a valid URL gets a 400', async () => {
+        await withServer(async (port) => {
+            expect(await statusOf(port, '//[/api/v1/cli/file')).toBe(400)
+        })
+    })
+})

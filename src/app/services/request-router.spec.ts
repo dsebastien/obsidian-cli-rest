@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test'
+import { resolvePathname } from './request-path'
 import { routeRequest } from './request-router'
 import type { RouterContext } from './request-router'
 import type { IncomingMessage, ServerResponse } from 'node:http'
@@ -9,6 +10,15 @@ import { resetDiscoveredCommands } from '../domain/cli-command-registry'
 afterEach(() => {
     resetDiscoveredCommands()
 })
+
+/** Route a request the way the HTTP server does: on its normalized path. */
+async function route(
+    req: IncomingMessage,
+    res: ServerResponse,
+    ctx: RouterContext
+): Promise<boolean> {
+    return routeRequest(req, res, ctx, resolvePathname(req.url ?? '/') ?? '/')
+}
 
 function createMockReq(
     method: string,
@@ -112,7 +122,7 @@ describe('routeRequest', () => {
     test('handles health endpoint', async () => {
         const req = createMockReq('GET', '/api/v1/health')
         const { res, getStatusCode, getBody } = createMockRes()
-        const handled = await routeRequest(req, res, createContext())
+        const handled = await route(req, res, createContext())
         expect(handled).toBe(true)
         expect(getStatusCode()).toBe(200)
         const body = parseApiResponse(getBody())
@@ -123,7 +133,7 @@ describe('routeRequest', () => {
     test('handles commands endpoint', async () => {
         const req = createMockReq('GET', '/api/v1/commands')
         const { res, getStatusCode, getBody } = createMockRes()
-        const handled = await routeRequest(req, res, createContext())
+        const handled = await route(req, res, createContext())
         expect(handled).toBe(true)
         expect(getStatusCode()).toBe(200)
         const body = parseApiResponse(getBody()) as { ok: boolean; stdout: string }
@@ -138,7 +148,7 @@ describe('routeRequest', () => {
         const ctx = createContext({
             settings: { ...createContext().settings, enableRestApi: false }
         })
-        const handled = await routeRequest(req, res, ctx)
+        const handled = await route(req, res, ctx)
         expect(handled).toBe(true)
         expect(getStatusCode()).toBe(404)
     })
@@ -146,7 +156,7 @@ describe('routeRequest', () => {
     test('returns 405 for unknown CLI command via GET (pass-through requires POST)', async () => {
         const req = createMockReq('GET', '/api/v1/cli/nonexistent')
         const { res, getStatusCode } = createMockRes()
-        const handled = await routeRequest(req, res, createContext())
+        const handled = await route(req, res, createContext())
         expect(handled).toBe(true)
         expect(getStatusCode()).toBe(405)
     })
@@ -154,7 +164,7 @@ describe('routeRequest', () => {
     test('passes through unknown CLI command via POST', async () => {
         const req = createMockReq('POST', '/api/v1/cli/nonexistent', {}, '{}')
         const { res, getStatusCode } = createMockRes()
-        const handled = await routeRequest(req, res, createContext())
+        const handled = await route(req, res, createContext())
         expect(handled).toBe(true)
         // Should proceed to CLI execution (not 404 or 405)
         expect(getStatusCode()).not.toBe(404)
@@ -164,7 +174,7 @@ describe('routeRequest', () => {
     test('returns 405 for wrong HTTP method', async () => {
         const req = createMockReq('DELETE', '/api/v1/cli/version')
         const { res, getStatusCode } = createMockRes()
-        const handled = await routeRequest(req, res, createContext())
+        const handled = await route(req, res, createContext())
         expect(handled).toBe(true)
         expect(getStatusCode()).toBe(405)
     })
@@ -172,7 +182,7 @@ describe('routeRequest', () => {
     test('allows POST as universal fallback', async () => {
         const req = createMockReq('POST', '/api/v1/cli/version', {}, '{}')
         const { res, getStatusCode } = createMockRes()
-        const handled = await routeRequest(req, res, createContext())
+        const handled = await route(req, res, createContext())
         expect(handled).toBe(true)
         expect(getStatusCode()).not.toBe(405)
     })
@@ -183,7 +193,7 @@ describe('routeRequest', () => {
         const ctx = createContext({
             settings: { ...createContext().settings, blockedCommands: ['version'] }
         })
-        const handled = await routeRequest(req, res, ctx)
+        const handled = await route(req, res, ctx)
         expect(handled).toBe(true)
         expect(getStatusCode()).toBe(403)
     })
@@ -191,7 +201,7 @@ describe('routeRequest', () => {
     test('returns 403 for dangerous command without opt-in', async () => {
         const req = createMockReq('POST', '/api/v1/cli/eval', {}, '{}')
         const { res, getStatusCode } = createMockRes()
-        const handled = await routeRequest(req, res, createContext())
+        const handled = await route(req, res, createContext())
         expect(handled).toBe(true)
         expect(getStatusCode()).toBe(403)
     })
@@ -217,7 +227,7 @@ describe('routeRequest', () => {
         for (const { command, path } of dangerousCommands) {
             const req = createMockReq('POST', path, {}, '{}')
             const { res, getStatusCode, getBody } = createMockRes()
-            const handled = await routeRequest(req, res, createContext())
+            const handled = await route(req, res, createContext())
             expect(handled).toBe(true)
             expect(getStatusCode()).toBe(403)
             const body = parseApiResponse<ApiErrorResponse>(getBody())
@@ -246,7 +256,7 @@ describe('routeRequest', () => {
         for (const path of dangerousPaths) {
             const req = createMockReq('POST', path, {}, '{}')
             const { res, getStatusCode } = createMockRes()
-            const handled = await routeRequest(req, res, ctx)
+            const handled = await route(req, res, ctx)
             expect(handled).toBe(true)
             // Should NOT be 403 - the command proceeds to execution
             expect(getStatusCode()).not.toBe(403)
@@ -263,7 +273,7 @@ describe('routeRequest', () => {
                 blockedCommands: ['eval']
             }
         })
-        const handled = await routeRequest(req, res, ctx)
+        const handled = await route(req, res, ctx)
         expect(handled).toBe(true)
         expect(getStatusCode()).toBe(403)
         const body = parseApiResponse<ApiErrorResponse>(getBody())
@@ -276,7 +286,7 @@ describe('routeRequest', () => {
         const ctx = createContext({
             settings: { ...createContext().settings, allowDangerousCommands: false }
         })
-        const handled = await routeRequest(req, res, ctx)
+        const handled = await route(req, res, ctx)
         expect(handled).toBe(true)
         expect(getStatusCode()).toBe(200)
     })
@@ -285,7 +295,7 @@ describe('routeRequest', () => {
         // dev:console and dev:errors use GET
         const req = createMockReq('GET', '/api/v1/cli/dev/console')
         const { res, getStatusCode } = createMockRes()
-        const handled = await routeRequest(req, res, createContext())
+        const handled = await route(req, res, createContext())
         expect(handled).toBe(true)
         expect(getStatusCode()).toBe(403)
     })
@@ -301,7 +311,7 @@ describe('routeRequest', () => {
                 error: 'Not found'
             }
         })
-        const handled = await routeRequest(req, res, ctx)
+        const handled = await route(req, res, ctx)
         expect(handled).toBe(true)
         expect(getStatusCode()).toBe(503)
     })
@@ -309,14 +319,14 @@ describe('routeRequest', () => {
     test('returns false for unmatched path', async () => {
         const req = createMockReq('GET', '/something-else')
         const { res } = createMockRes()
-        const handled = await routeRequest(req, res, createContext())
+        const handled = await route(req, res, createContext())
         expect(handled).toBe(false)
     })
 
     test('executes CLI command and returns result', async () => {
         const req = createMockReq('GET', '/api/v1/cli/version')
         const { res, getStatusCode, getBody } = createMockRes()
-        const handled = await routeRequest(req, res, createContext())
+        const handled = await route(req, res, createContext())
         expect(handled).toBe(true)
         expect(getStatusCode()).toBe(200)
         const body = parseApiResponse(getBody())
@@ -328,7 +338,7 @@ describe('routeRequest', () => {
     test('maps URL path to CLI command (property/set → property:set)', async () => {
         const req = createMockReq('POST', '/api/v1/cli/property/set', {}, '{}')
         const { res, getStatusCode, getBody } = createMockRes()
-        const handled = await routeRequest(req, res, createContext())
+        const handled = await route(req, res, createContext())
         expect(handled).toBe(true)
         expect(getStatusCode()).toBe(200)
         const body = parseApiResponse(getBody())
@@ -339,7 +349,7 @@ describe('routeRequest', () => {
     test('pass-through: unknown command via POST proceeds to execution', async () => {
         const req = createMockReq('POST', '/api/v1/cli/future/command', {}, '{}')
         const { res, getStatusCode } = createMockRes()
-        const handled = await routeRequest(req, res, createContext())
+        const handled = await route(req, res, createContext())
         expect(handled).toBe(true)
         // Should not be 404 or 405 — proceeds to CLI execution
         expect(getStatusCode()).not.toBe(404)
@@ -349,7 +359,7 @@ describe('routeRequest', () => {
     test('pass-through: unknown command via DELETE returns 405', async () => {
         const req = createMockReq('DELETE', '/api/v1/cli/future/command')
         const { res, getStatusCode, getBody } = createMockRes()
-        const handled = await routeRequest(req, res, createContext())
+        const handled = await route(req, res, createContext())
         expect(handled).toBe(true)
         expect(getStatusCode()).toBe(405)
         const body = parseApiResponse<ApiErrorResponse>(getBody())
@@ -359,7 +369,7 @@ describe('routeRequest', () => {
     test('pass-through: unknown dangerous pattern requires allowDangerousCommands', async () => {
         const req = createMockReq('POST', '/api/v1/cli/dev/newfeature', {}, '{}')
         const { res, getStatusCode, getBody } = createMockRes()
-        const handled = await routeRequest(req, res, createContext())
+        const handled = await route(req, res, createContext())
         expect(handled).toBe(true)
         expect(getStatusCode()).toBe(403)
         const body = parseApiResponse<ApiErrorResponse>(getBody())
@@ -372,7 +382,7 @@ describe('routeRequest', () => {
         const ctx = createContext({
             settings: { ...createContext().settings, allowDangerousCommands: true }
         })
-        const handled = await routeRequest(req, res, ctx)
+        const handled = await route(req, res, ctx)
         expect(handled).toBe(true)
         expect(getStatusCode()).not.toBe(403)
         expect(getStatusCode()).not.toBe(404)
@@ -384,7 +394,7 @@ describe('routeRequest', () => {
         const ctx = createContext({
             settings: { ...createContext().settings, blockedCommands: ['future:command'] }
         })
-        const handled = await routeRequest(req, res, ctx)
+        const handled = await route(req, res, ctx)
         expect(handled).toBe(true)
         expect(getStatusCode()).toBe(403)
         const body = parseApiResponse<ApiErrorResponse>(getBody())
@@ -402,7 +412,7 @@ describe('routeRequest', () => {
                 error: 'Not found'
             }
         })
-        const handled = await routeRequest(req, res, ctx)
+        const handled = await route(req, res, ctx)
         expect(handled).toBe(true)
         expect(getStatusCode()).toBe(503)
     })
@@ -411,7 +421,7 @@ describe('routeRequest', () => {
     test('cli-rest:rest-url returns REST API URL', async () => {
         const req = createMockReq('GET', '/api/v1/cli/cli-rest/rest-url')
         const { res, getStatusCode, getBody } = createMockRes()
-        const handled = await routeRequest(req, res, createContext())
+        const handled = await route(req, res, createContext())
         expect(handled).toBe(true)
         expect(getStatusCode()).toBe(200)
         const body = parseApiResponse(getBody())
@@ -423,7 +433,7 @@ describe('routeRequest', () => {
     test('cli-rest:mcp-url returns MCP server URL', async () => {
         const req = createMockReq('GET', '/api/v1/cli/cli-rest/mcp-url')
         const { res, getStatusCode, getBody } = createMockRes()
-        const handled = await routeRequest(req, res, createContext())
+        const handled = await route(req, res, createContext())
         expect(handled).toBe(true)
         expect(getStatusCode()).toBe(200)
         const body = parseApiResponse(getBody())
@@ -443,7 +453,7 @@ describe('routeRequest', () => {
                 error: 'Not found'
             }
         })
-        const handled = await routeRequest(req, res, ctx)
+        const handled = await route(req, res, ctx)
         expect(handled).toBe(true)
         expect(getStatusCode()).toBe(200)
         const body = parseApiResponse(getBody())
@@ -457,7 +467,7 @@ describe('routeRequest', () => {
         const ctx = createContext({
             settings: { ...createContext().settings, bindAddress: '0.0.0.0', port: 8080 }
         })
-        const handled = await routeRequest(req, res, ctx)
+        const handled = await route(req, res, ctx)
         expect(handled).toBe(true)
         expect(getStatusCode()).toBe(200)
         const body = parseApiResponse(getBody())
