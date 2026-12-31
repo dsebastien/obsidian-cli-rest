@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.2.2](https://github.com/dsebastien/obsidian-cli-rest/compare/2.2.1...2.2.2) (2026-12-31)
+
+### Security
+
+- **Please update.** In earlier versions, a specially written address could reach the REST commands without the API key: read, change and delete notes, and run code, even with **Allow dangerous commands** off. By default only programs on your own computer could do this. If you set the bind address to `0.0.0.0` or another network address, any device on that network could. The key is now checked on the exact address that runs. Thanks to kta1kri for the report.
+- If your server was open to a network, also regenerate your API key after the update.
+- A client that has the API key can no longer get around the **Allow dangerous commands** and **Blocked commands** settings with a specially written request.
+
+### Changed
+
+- A flag that starts with `--` and that the Obsidian CLI does not know is now refused with an error. Before, the CLI ignored it. Write flags without the dashes, for example `total`.
+
 ## [2.2.1](https://github.com/dsebastien/obsidian-cli-rest/compare/2.2.0...2.2.1) (2026-12-15)
 
 ### Fixed
@@ -171,6 +183,7 @@ Settings pane rendering needs eyes-on verification in Obsidian.
 * **all:** initial implementation of the RESTful API and MCP server ([58f64da](https://github.com/dsebastien/obsidian-cli-rest/commit/58f64da873e44c579d8d57864e3186fe3552aacf))
 * **all:** updated ([1b35202](https://github.com/dsebastien/obsidian-cli-rest/commit/1b352020b8bab46a811c89d0f7e38bc93a742bdc))
 * **all:** updated docs ([b08189f](https://github.com/dsebastien/obsidian-cli-rest/commit/b08189faec4e8b3bc51b8f193544a4b007a38e75))
+
 
 
 
