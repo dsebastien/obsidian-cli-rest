@@ -19,6 +19,7 @@ function createTestContext(): RouterContext {
             enableCors: false,
             defaultVault: ''
         },
+        ownVault: 'My vault',
         cliStatus: {
             available: false,
             binaryPath: '',

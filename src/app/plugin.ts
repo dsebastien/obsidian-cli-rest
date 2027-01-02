@@ -445,11 +445,13 @@ export class CliRestMcpPlugin extends Plugin {
      */
     private buildContext(): {
         settings: PluginSettings
+        ownVault: string
         cliStatus: CliAvailabilityResult
         recheckCli: () => Promise<CliAvailabilityResult>
     } {
         return {
             settings: this.settings,
+            ownVault: this.app.vault.getName(),
             cliStatus: this.cliStatus,
             recheckCli: () => this.recheckCli()
         }

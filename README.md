@@ -154,7 +154,7 @@ All settings are accessible from **Settings > REST and MCP server**.
 | Blocked commands   | (none)      | Comma-separated list of commands to block             |
 | CORS               | Off         | Allow cross-origin requests                           |
 | Request timeout    | 30s         | Max CLI command execution time                        |
-| Default vault      | (none)      | Fallback vault for requests without a vault parameter |
+| Default vault      | (none)      | Vault for requests that name none (empty: this vault) |
 
 ## Documentation
 

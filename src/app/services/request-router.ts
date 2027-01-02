@@ -12,6 +12,7 @@ import {
     INTERNAL_COMMANDS
 } from '../domain/cli-command-registry'
 import { checkArguments, checkCommand } from '../domain/command-policy'
+import { resolveTargetVault } from '../domain/target-vault'
 import { generateOpenApiSpec, generateDocsHtml } from './openapi-generator'
 import type { CliCommandDefinition } from '../domain/cli-command'
 import type { PluginSettings } from '../types/plugin-settings.intf'
@@ -20,6 +21,8 @@ const CLI_PREFIX = `${API_PREFIX}/cli/`
 
 export interface RouterContext {
     settings: PluginSettings
+    /** Name of the vault this plugin runs in: the target when a request names none. */
+    ownVault: string
     cliStatus: CliAvailabilityResult
     /**
      * Optional self-heal callback. If `cliStatus.available` is false when a
@@ -235,10 +238,7 @@ async function handleCliCommand(
         return true
     }
 
-    // Use default vault if not specified
-    if (!vault && ctx.settings.defaultVault) {
-        vault = ctx.settings.defaultVault
-    }
+    vault = resolveTargetVault(vault, ctx.settings.defaultVault, ctx.ownVault)
 
     // Execute CLI command
     const result = await executeCli({

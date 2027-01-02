@@ -24,6 +24,7 @@ function createSettings(): PluginSettings {
 function createContext(): McpServerContext {
     return {
         settings: createSettings(),
+        ownVault: 'My vault',
         cliStatus: {
             available: false,
             binaryPath: '',
@@ -164,6 +165,33 @@ describe('McpServerWrapper execute', () => {
                 params: { name: 'execute', arguments: { command, flags: ['eval', 'code=1'] } }
             })
             expect(response.body).toContain('Invalid command name')
+            await wrapper.close()
+        })
+    }
+})
+
+describe('McpServerWrapper execute vault', () => {
+    const cases: Array<[string, object, string, string]> = [
+        ['none named', {}, '', 'vault=My vault'],
+        ['an empty name', { vault: '' }, '', 'vault=My vault'],
+        ['none named, default set', {}, 'Home', 'vault=Home'],
+        ['a named vault', { vault: 'Work' }, 'Home', 'vault=Work']
+    ]
+    for (const [label, args, defaultVault, expected] of cases) {
+        test(`${label} → ${expected}`, async () => {
+            const context = createContext()
+            const wrapper = new McpServerWrapper({
+                ...context,
+                settings: { ...context.settings, defaultVault },
+                cliStatus: { available: true, binaryPath: 'echo', version: '1', error: '' }
+            })
+            const response = await invokeHandler(wrapper, {
+                jsonrpc: '2.0',
+                id: 1,
+                method: 'tools/call',
+                params: { name: 'execute', arguments: { command: 'version', ...args } }
+            })
+            expect(response.body).toContain(expected)
             await wrapper.close()
         })
     }

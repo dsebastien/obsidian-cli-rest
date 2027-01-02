@@ -4,6 +4,7 @@ import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/
 import { z } from 'zod/v4'
 import { searchCommands, INTERNAL_COMMANDS } from '../domain/cli-command-registry'
 import { checkArguments, checkCommand } from '../domain/command-policy'
+import { resolveTargetVault } from '../domain/target-vault'
 import { executeCli } from './cli-executor'
 import type { CliAvailabilityResult } from './cli-availability-checker'
 import type { PluginSettings } from '../types/plugin-settings.intf'
@@ -11,6 +12,8 @@ import { log } from '../../utils/log'
 
 export interface McpServerContext {
     settings: PluginSettings
+    /** Name of the vault this plugin runs in: the target when a request names none. */
+    ownVault: string
     cliStatus: CliAvailabilityResult
     /**
      * Optional self-heal callback. If `cliStatus.available` is false when a
@@ -287,7 +290,12 @@ export class McpServerWrapper {
                         .describe(
                             'CLI command to execute (e.g., "property:set", "read", "search")'
                         ),
-                    vault: z.string().optional().describe('Target vault name'),
+                    vault: z
+                        .string()
+                        .optional()
+                        .describe(
+                            'Target vault name. Leave it out to use the vault of this server'
+                        ),
                     params: z
                         .record(z.string(), z.string())
                         .optional()
@@ -303,7 +311,11 @@ export class McpServerWrapper {
 
                 const params = args.params ?? {}
                 const flags = args.flags ?? []
-                const vault = args.vault ?? this.context.settings.defaultVault ?? ''
+                const vault = resolveTargetVault(
+                    args.vault,
+                    this.context.settings.defaultVault,
+                    this.context.ownVault
+                )
 
                 const refusal =
                     checkCommand(command, this.context.settings)?.message ??

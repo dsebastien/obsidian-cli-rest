@@ -42,10 +42,10 @@ Both interfaces can be enabled or disabled independently. If both are disabled, 
 
 ### Advanced
 
-| Setting         | Type   | Default | Description                                                            |
-| --------------- | ------ | ------- | ---------------------------------------------------------------------- |
-| Request timeout | number | `30000` | Maximum CLI command execution time in milliseconds. Range: 1000-300000 |
-| Default vault   | string | (empty) | Fallback vault name for requests that don't specify a vault            |
+| Setting         | Type   | Default | Description                                                             |
+| --------------- | ------ | ------- | ----------------------------------------------------------------------- |
+| Request timeout | number | `30000` | Maximum CLI command execution time in milliseconds. Range: 1000-300000  |
+| Default vault   | string | (empty) | Vault for requests that name none. Empty: the vault this plugin runs in |
 
 ## API key management
 

@@ -53,7 +53,9 @@ class TestPlugin extends CliRestMcpPlugin {
 let saves = 0
 
 const makePlugin = (): TestPlugin => {
-    const plugin = new TestPlugin({} as App, {} as PluginManifest)
+    const app = { vault: { getName: () => 'My vault' } } as App
+    const plugin = new TestPlugin(app, {} as PluginManifest)
+    plugin.app = app // The mocked base class does not keep it.
     plugin.settings = { ...createDefaultSettings(), bindAddress: '127.0.0.1', port: 0 }
     plugin.saveData = (): Promise<void> => {
         saves += 1
@@ -86,6 +88,10 @@ describe('CliRestMcpPlugin server lifecycle', () => {
         plugin.onunload()
         expect(await plugin.startServer()).toBe(false)
         expect(binds).toBe(0)
+    })
+
+    test('requests get the name of the vault the plugin runs in', () => {
+        expect(makePlugin()['buildContext']().ownVault).toBe('My vault')
     })
 
     test('a start before unload binds (the control for the test above)', async () => {

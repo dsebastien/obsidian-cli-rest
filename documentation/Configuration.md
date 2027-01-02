@@ -2,21 +2,21 @@
 
 ## Settings reference
 
-| Setting                  | Type     | Default                  | Zod constraints  | Description                                                         |
-| ------------------------ | -------- | ------------------------ | ---------------- | ------------------------------------------------------------------- |
-| `autoStart`              | boolean  | `true`                   | —                | Auto-start server on plugin load                                    |
-| `port`                   | number   | `27124`                  | int, 1024-65535  | HTTP server port                                                    |
-| `bindAddress`            | string   | `127.0.0.1`              | —                | Bind address (`127.0.0.1` or `0.0.0.0`)                             |
-| `apiKeySecretName`       | string   | `""` (set on first load) | —                | NAME of the SecretStorage entry holding the API key (never the key) |
-| `apiKey`                 | string?  | absent                   | optional         | LEGACY plaintext key, read-only bootstrap; see below                |
-| `legacySecretMigratedAt` | string   | `""`                     | —                | ISO date of the first legacy-key migration                          |
-| `requestTimeout`         | number   | `30000`                  | int, 1000-300000 | CLI command timeout in ms                                           |
-| `enableRestApi`          | boolean  | `true`                   | —                | Enable REST API at `/api/v1/cli/*`                                  |
-| `enableMcp`              | boolean  | `true`                   | —                | Enable MCP server at `/mcp`                                         |
-| `allowDangerousCommands` | boolean  | `false`                  | —                | Allow dangerous commands                                            |
-| `blockedCommands`        | string[] | `[]`                     | —                | CLI commands to block                                               |
-| `enableCors`             | boolean  | `false`                  | —                | Allow cross-origin requests                                         |
-| `defaultVault`           | string   | `""`                     | —                | Default vault name for requests                                     |
+| Setting                  | Type     | Default                  | Zod constraints  | Description                                                            |
+| ------------------------ | -------- | ------------------------ | ---------------- | ---------------------------------------------------------------------- |
+| `autoStart`              | boolean  | `true`                   | —                | Auto-start server on plugin load                                       |
+| `port`                   | number   | `27124`                  | int, 1024-65535  | HTTP server port                                                       |
+| `bindAddress`            | string   | `127.0.0.1`              | —                | Bind address (`127.0.0.1` or `0.0.0.0`)                                |
+| `apiKeySecretName`       | string   | `""` (set on first load) | —                | NAME of the SecretStorage entry holding the API key (never the key)    |
+| `apiKey`                 | string?  | absent                   | optional         | LEGACY plaintext key, read-only bootstrap; see below                   |
+| `legacySecretMigratedAt` | string   | `""`                     | —                | ISO date of the first legacy-key migration                             |
+| `requestTimeout`         | number   | `30000`                  | int, 1000-300000 | CLI command timeout in ms                                              |
+| `enableRestApi`          | boolean  | `true`                   | —                | Enable REST API at `/api/v1/cli/*`                                     |
+| `enableMcp`              | boolean  | `true`                   | —                | Enable MCP server at `/mcp`                                            |
+| `allowDangerousCommands` | boolean  | `false`                  | —                | Allow dangerous commands                                               |
+| `blockedCommands`        | string[] | `[]`                     | —                | CLI commands to block                                                  |
+| `enableCors`             | boolean  | `false`                  | —                | Allow cross-origin requests                                            |
+| `defaultVault`           | string   | `""`                     | —                | Vault for requests that name none; empty: the vault the plugin runs in |
 
 ## Settings schema
 

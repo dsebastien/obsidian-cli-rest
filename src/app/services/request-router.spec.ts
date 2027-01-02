@@ -108,6 +108,7 @@ function createContext(overrides?: Partial<RouterContext>): RouterContext {
             enableCors: false,
             defaultVault: ''
         },
+        ownVault: 'My vault',
         cliStatus: {
             available: true,
             binaryPath: 'echo',
@@ -333,6 +334,21 @@ describe('routeRequest', () => {
         expect(body.ok).toBe(true)
         expect(body.command).toBe('version')
         expect(body.stdout).toContain('version')
+    })
+
+    test('a request without a vault runs in the own vault, never in the last active one', async () => {
+        const run = async (url: string, defaultVault = ''): Promise<unknown> => {
+            const { res, getBody } = createMockRes()
+            const ctx = createContext()
+            await route(createMockReq('GET', url), res, {
+                ...ctx,
+                settings: { ...ctx.settings, defaultVault }
+            })
+            return parseApiResponse(getBody()).stdout
+        }
+        expect(await run('/api/v1/cli/version')).toContain('vault=My vault')
+        expect(await run('/api/v1/cli/version', 'Home')).toContain('vault=Home')
+        expect(await run('/api/v1/cli/version?vault=Work', 'Home')).toContain('vault=Work')
     })
 
     test('maps URL path to CLI command (property/set → property:set)', async () => {

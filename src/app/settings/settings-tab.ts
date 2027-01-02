@@ -463,11 +463,11 @@ export class CliRestMcpSettingTab extends PluginSettingTab {
                 },
                 {
                     name: 'Default vault',
-                    desc: 'Default vault name to use if not specified in requests (leave empty for current)',
+                    desc: 'Vault to use when a request names none. Leave empty for the vault this plugin runs in',
                     control: {
                         type: 'text',
                         key: 'defaultVault',
-                        placeholder: 'Current vault'
+                        placeholder: 'This vault'
                     }
                 }
             ]

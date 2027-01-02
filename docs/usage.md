@@ -111,7 +111,7 @@ curl -X POST -H "Authorization: Bearer KEY" \
   http://127.0.0.1:27124/api/v1/cli/create
 ```
 
-You can also set a **default vault** in plugin settings to avoid specifying it on every request.
+Without a vault, a request goes to the vault this plugin runs in, also when another vault is open. To send such requests to another vault, set a **default vault** in the plugin settings.
 
 ## Common use cases
 
